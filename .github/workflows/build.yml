@@ -1,49 +1,61 @@
+
 name: Build APK
 
 on:
   push:
+    paths:
+      - '**'
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Unpack newest zip
+      - name: Unpack project
         run: |
-          f=$(git log --name-only --diff-filter=AM --format= - '*.zip' | grep -v '^$' | head -n 1)
-          if [ -n "$f" ]; then 
-            echo "Using: $f"
-            unzip -q -o "$f" 
-          fi
+          mkdir -p extracted
+          unzip -q OneTap-v1.zip -d extracted
+          echo "Files after extraction:"
+          find extracted -maxdepth 4 -type f | head -100
 
-      # ЭТОТ ШАГ ПОКАЖЕТ НАМ, ЧТО ВНУТРИ АРХИВА
-      - name: Show files after unzip
-        run: ls -la
-
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: '8.9'
 
-      # Мы используем маску, чтобы Gradle нашел файл сборки в любой папке
-      - name: Build
+      - name: Find Gradle project
         run: |
-          if [ -f "OneTap/gradlew" ]; then cd OneTap; fi
-          if [ -f "OneTap-main/gradlew" ]; then cd OneTap-main; fi
-          if [ -f "OneTap-v1/gradlew" ]; then cd OneTap-v1; fi
+          PROJECT_DIR=$(find extracted -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -print -quit | xargs -r dirname)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Gradle project not found!"
+            find extracted -type f
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "Found project: $PROJECT_DIR"
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
           gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: "**/build/outputs/apk/debug/*.apk"
+          name: OneTap-APK
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
