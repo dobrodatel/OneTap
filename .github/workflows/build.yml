@@ -1,30 +1,38 @@
 name: Build APK
+
 on:
   push:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - name: Unpack newest zip
         run: |
-          f=$(git log --name-only --diff-filter=AM --format= -- '*.zip' | grep -v '^$' | head -n 1)
+          f=$(git log --name-only --diff-filter=AM --format= - '*.zip' | grep -v '^$' | head -n 1)
           if [ -n "$f" ]; then echo "Using: $f"; unzip -q -o "$f"; fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+
       - name: Build
         working-directory: OneTap
         run: gradle assembleDebug --no-daemon
+
       - name: Upload APK
-  uses: actions/upload-artifact@v4
-  with:
-    name: app-debug
-    path: OneTap/app/build/outputs/apk/debug/app-debug.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: OneTap/app/build/outputs/apk/debug/app-debug.apk
