@@ -16,7 +16,14 @@ jobs:
       - name: Unpack newest zip
         run: |
           f=$(git log --name-only --diff-filter=AM --format= - '*.zip' | grep -v '^$' | head -n 1)
-          if [ -n "$f" ]; then echo "Using: $f"; unzip -q -o "$f"; fi
+          if [ -n "$f" ]; then 
+            echo "Using: $f"
+            unzip -q -o "$f" 
+          fi
+
+      # ЭТОТ ШАГ ПОКАЖЕТ НАМ, ЧТО ВНУТРИ АРХИВА
+      - name: Show files after unzip
+        run: ls -la
 
       - uses: actions/setup-java@v4
         with:
@@ -27,12 +34,16 @@ jobs:
         with:
           gradle-version: 8.9
 
+      # Мы используем маску, чтобы Gradle нашел файл сборки в любой папке
       - name: Build
-        working-directory: OneTap
-        run: gradle assembleDebug --no-daemon
+        run: |
+          if [ -f "OneTap/gradlew" ]; then cd OneTap; fi
+          if [ -f "OneTap-main/gradlew" ]; then cd OneTap-main; fi
+          if [ -f "OneTap-v1/gradlew" ]; then cd OneTap-v1; fi
+          gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: OneTap/app/build/outputs/apk/debug/app-debug.apk
+          path: "**/build/outputs/apk/debug/*.apk"
